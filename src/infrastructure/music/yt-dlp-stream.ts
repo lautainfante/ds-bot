@@ -181,7 +181,7 @@ function wrapSelectorError(formatSelector: string, error: unknown): Error {
   return new Error(`[format=${formatSelector}] ${message}`);
 }
 
-async function spawnYtDlpStream(
+export async function spawnYtDlpStream(
   executable: string,
   args: string[]
 ): Promise<NodeJS.ReadableStream> {
@@ -216,40 +216,40 @@ async function spawnYtDlpStream(
         return;
       }
 
-      child.stdout.pipe(output);
+      // `end: false`: el cierre del output lo decide el handler de "close" del
+      // proceso segun su exit code. Si dejamos que el pipe termine el stream,
+      // una salida con error de yt-dlp igual se veria como un fin de cancion
+      // limpio y el track se cortaria en silencio.
+      child.stdout.pipe(output, { end: false });
       settled = true;
       resolve(output);
     });
 
-    child.once("exit", (code) => {
+    // "close" (y no "exit") garantiza que stdout ya se vacio por completo.
+    // Cerrar el output en "exit" truncaba los ultimos bytes del audio que
+    // seguian en transito por el pipe.
+    child.once("close", (code) => {
       if (!settled) {
-        if (code !== 0) {
-          settled = true;
-          reject(
-            new Error(
-              `yt-dlp failed with exit code ${code ?? "unknown"}${formatStderr(stderrChunks)}`
-            )
-          );
-        }
-
+        settled = true;
+        reject(
+          new Error(
+            `yt-dlp failed with exit code ${code ?? "unknown"}${formatStderr(stderrChunks)}`
+          )
+        );
         return;
       }
 
-      // Non-zero exit after stream started: destroy output with an error,
-      // but only once stdout has fully drained to avoid "write after end".
-      // For code === 0 or null (killed), the pipe handles output.end()
-      // automatically when child.stdout closes — no manual call needed.
-      if (code !== null && code !== 0) {
-        child.stdout.once("end", () => {
-          if (!output.destroyed) {
-            output.destroy(
-              new Error(
-                `yt-dlp failed with exit code ${code}${formatStderr(stderrChunks)}`
-              )
-            );
-          }
-        });
+      // "close" llega despues de que stdout se vacio por completo, asi que
+      // aca ya podemos cerrar el output sin truncar nada. Como el pipe usa
+      // `end: false`, el cierre es responsabilidad nuestra.
+      if (code === 0 || code === null) {
+        output.end();
+        return;
       }
+
+      output.destroy(
+        new Error(`yt-dlp failed with exit code ${code}${formatStderr(stderrChunks)}`)
+      );
     });
 
     output.once("close", () => {

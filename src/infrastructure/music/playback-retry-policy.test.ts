@@ -5,9 +5,10 @@ import {
   shouldRetryEarlyEndedTrack
 } from "./playback-retry-policy";
 
-test("retries once when a track ends well before its duration", () => {
+test("retries up to three times when a track ends well before its duration", () => {
   assert.equal(shouldRetryEarlyEndedTrack(180_000, 45_000, 0), true);
-  assert.equal(shouldRetryEarlyEndedTrack(180_000, 45_000, 1), false);
+  assert.equal(shouldRetryEarlyEndedTrack(180_000, 45_000, 2), true);
+  assert.equal(shouldRetryEarlyEndedTrack(180_000, 45_000, 3), false);
 });
 
 test("does not retry when the track was almost complete", () => {

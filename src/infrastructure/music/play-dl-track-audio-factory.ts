@@ -104,10 +104,23 @@ export class PlayDlTrackAudioFactory implements TrackAudioFactory {
       windowsHide: true
     });
     const output = new PassThrough();
+    // Buffer grande entre la fuente y ffmpeg. Sin el, el backpressure de
+    // Discord (PCM en tiempo real) frena la descarga a velocidad de
+    // reproduccion y la conexion con YouTube queda abierta durante toda la
+    // cancion; el CDN corta esas conexiones lentas y el track termina antes
+    // de tiempo. Con el buffer, la descarga corre a velocidad completa y
+    // termina en segundos.
+    const prebuffer = new PassThrough({ highWaterMark: PREBUFFER_HIGH_WATER_MARK });
     const stderrChunks: string[] = [];
     let outputBytes = 0;
 
     input.on("error", (error) => {
+      if (!isBrokenPipeError(error)) {
+        output.destroy(error);
+      }
+    });
+
+    prebuffer.on("error", (error) => {
       if (!isBrokenPipeError(error)) {
         output.destroy(error);
       }
@@ -156,14 +169,31 @@ export class PlayDlTrackAudioFactory implements TrackAudioFactory {
       if (!ffmpeg.killed) {
         ffmpeg.kill();
       }
+
+      // Cortar tambien la cadena de entrada para que la fuente (yt-dlp,
+      // fetch, etc.) libere sus recursos en vez de quedar bloqueada llenando
+      // el buffer.
+      prebuffer.destroy();
+      destroyStream(input);
     });
 
-    input.pipe(ffmpeg.stdin);
+    input.pipe(prebuffer);
+    prebuffer.pipe(ffmpeg.stdin);
     // Let pipe() manage the entire lifecycle of ffmpeg.stdout → output,
     // including calling output.end() exactly once when ffmpeg.stdout ends.
     ffmpeg.stdout.pipe(output);
 
     return output;
+  }
+}
+
+const PREBUFFER_HIGH_WATER_MARK = 64 * 1024 * 1024; // 64 MB de audio comprimido
+
+function destroyStream(stream: NodeJS.ReadableStream): void {
+  const destroyable = stream as { destroy?: (error?: Error) => void; destroyed?: boolean };
+
+  if (typeof destroyable.destroy === "function" && !destroyable.destroyed) {
+    destroyable.destroy();
   }
 }
 

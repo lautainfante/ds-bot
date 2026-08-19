@@ -167,12 +167,14 @@ class PlaybackSession {
     this.player.on("error", (error) => {
       this.logger.error("Player error", {
         guildId: this.guildId,
-        error: error.message
+        error: error.message,
+        track: this.currentTrack?.title
       });
 
-      this.currentTrack = undefined;
-      this.currentVolumeController = undefined;
-      void this.playNext();
+      // No avanzamos la cola aca: despues de un error de stream el
+      // AudioPlayer pasa solo a Idle, y ese handler ya hace el retry o el
+      // avance. Hacerlo en ambos lados salteaba tracks y ademas borraba
+      // currentTrack antes de que el retry pudiera evaluar el corte.
     });
   }
 

@@ -23,6 +23,12 @@ export async function createYtDlpStream(videoUrl: string): Promise<NodeJS.Readab
         "--no-playlist",
         "--quiet",
         "--no-warnings",
+        // mweb es el unico cliente que hoy descarga sin PO token desde IPs de
+        // datacenter (Railway). Los clientes por defecto (android_vr, web)
+        // devuelven 403 en googlevideo, y tv/web_safari fallan por otras vias.
+        // Requiere cookies validas y un runtime JS (deno) en la imagen.
+        "--extractor-args",
+        "youtube:player_client=mweb",
         // Forzar descarga en chunks via Range requests. Es la forma estandar de
         // evitar que YouTube nos throttlee la conexion despues de los primeros
         // MB y termine cortando el audio a la mitad.

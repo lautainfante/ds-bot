@@ -37,14 +37,23 @@ export class YouTubeSourceResolver implements MusicSourceResolver {
     const preferredSource = resolvePreferredSource(input);
 
     if (extractYouTubePlaylistId(normalizedInput)) {
-      const playlist = await getYouTubePlaylistDetails(normalizedInput, preferredSource);
+      try {
+        const playlist = await getYouTubePlaylistDetails(normalizedInput, preferredSource);
 
-      return {
-        playlistTitle: playlist.title,
-        tracks: playlist.tracks.map((track) =>
-          toTrack(track, requestedBy, preferredSource)
-        )
-      };
+        return {
+          playlistTitle: playlist.title,
+          tracks: playlist.tracks.map((track) =>
+            toTrack(track, requestedBy, preferredSource)
+          )
+        };
+      } catch (error) {
+        // Los "Mix"/radio de YouTube (list=RD...) no son playlists navegables
+        // ("This playlist type is unviewable"). Si la URL trae un video,
+        // reproducimos ese video solo en vez de fallar el comando.
+        if (!extractYouTubeVideoId(normalizedInput)) {
+          throw error;
+        }
+      }
     }
 
     if (extractYouTubeVideoId(normalizedInput)) {

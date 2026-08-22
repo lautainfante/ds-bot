@@ -23,12 +23,7 @@ export async function createYtDlpStream(videoUrl: string): Promise<NodeJS.Readab
         "--no-playlist",
         "--quiet",
         "--no-warnings",
-        // mweb es el unico cliente que hoy descarga sin PO token desde IPs de
-        // datacenter (Railway). Los clientes por defecto (android_vr, web)
-        // devuelven 403 en googlevideo, y tv/web_safari fallan por otras vias.
-        // Requiere cookies validas y un runtime JS (deno) en la imagen.
-        "--extractor-args",
-        "youtube:player_client=mweb",
+        ...(await buildExtractorArgs()),
         // Forzar descarga en chunks via Range requests. Es la forma estandar de
         // evitar que YouTube nos throttlee la conexion despues de los primeros
         // MB y termine cortando el audio a la mitad.
@@ -95,6 +90,49 @@ async function resolveYtDlpPath(): Promise<string> {
   throw new Error(
     "No encontre yt-dlp. Configura YT_DLP_PATH o instala el binario en /usr/local/bin/yt-dlp."
   );
+}
+
+const DEFAULT_BGUTIL_SERVER_HOME = "/opt/bgutil-ytdlp-pot-provider/server";
+let bgutilServerHomePromise: Promise<string | undefined> | undefined;
+
+// Desde IPs de datacenter (Railway) YouTube exige un PO token para servir el
+// audio; sin el aparece "Sign in to confirm you're not a bot" o 403 de forma
+// intermitente segun la reputacion de la IP. El plugin bgutil genera ese token
+// (modo script: yt-dlp invoca el generador via deno/node y lo cachea).
+//
+// Clientes: `mweb` es el recomendado junto al proveedor de PO token;
+// `web_embedded` no necesita token y queda de respaldo (solo sirve para videos
+// embebibles). Si un cliente falla yt-dlp usa los formatos del otro.
+async function buildExtractorArgs(): Promise<string[]> {
+  const extractorArgs = ["youtube:player_client=mweb,web_embedded"];
+  const bgutilServerHome = await resolveBgutilServerHome();
+
+  if (bgutilServerHome) {
+    extractorArgs.push(`youtubepot-bgutilscript:server_home=${bgutilServerHome}`);
+  }
+
+  return extractorArgs.flatMap((extractorArg) => ["--extractor-args", extractorArg]);
+}
+
+async function resolveBgutilServerHome(): Promise<string | undefined> {
+  if (!bgutilServerHomePromise) {
+    bgutilServerHomePromise = (async () => {
+      const configured = process.env.YT_DLP_BGUTIL_SERVER_HOME?.trim();
+
+      if (configured) {
+        return configured;
+      }
+
+      try {
+        await access(DEFAULT_BGUTIL_SERVER_HOME);
+        return DEFAULT_BGUTIL_SERVER_HOME;
+      } catch {
+        return undefined;
+      }
+    })();
+  }
+
+  return await bgutilServerHomePromise;
 }
 
 async function createBaseArgs(args: string[]): Promise<string[]> {

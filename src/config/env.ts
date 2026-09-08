@@ -11,6 +11,8 @@ export interface AppEnv {
   premiumGuildIds: string[];
   registerCommandsOnStart: boolean;
   youtubeApiKey?: string;
+  spotifyClientId?: string;
+  spotifyClientSecret?: string;
   ytDlpPath?: string;
   ytDlpCookiesPath?: string;
   ytDlpCookiesBase64?: string;
@@ -32,6 +34,8 @@ export function loadEnv(): AppEnv {
       .filter(Boolean) ?? [],
     registerCommandsOnStart: optionalEnv("REGISTER_COMMANDS_ON_START") !== "false",
     youtubeApiKey: optionalEnv("YOUTUBE_API_KEY"),
+    spotifyClientId: optionalEnv("SPOTIFY_CLIENT_ID"),
+    spotifyClientSecret: optionalEnv("SPOTIFY_CLIENT_SECRET"),
     ytDlpPath: optionalEnv("YT_DLP_PATH"),
     ytDlpCookiesPath: optionalEnv("YT_DLP_COOKIES_PATH"),
     ytDlpCookiesBase64: optionalEnv("YT_DLP_COOKIES_BASE64")

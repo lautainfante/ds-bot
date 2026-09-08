@@ -37,7 +37,7 @@ export async function createApp(): Promise<DiscordBot> {
   const accessService = new GuildAccessService(subscriptionRepository, new FeaturePolicy());
   const playbackManager = new GuildPlaybackManager(
     guildSettingsRepository,
-    createMusicSourceResolver(env),
+    createMusicSourceResolver(env, logger),
     new PlayDlTrackAudioFactory(),
     logger
   );

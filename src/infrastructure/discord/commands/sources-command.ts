@@ -19,19 +19,36 @@ export function createSourcesCommand(context: CommandContext): SlashCommand {
               ? "Current source status by provider."
               : "Estado actual del bot por proveedor.",
             {
-            fields: [
-              {
-                name: language === "en" ? "Enabled" : "Habilitadas",
-                value: ["YouTube", "YouTube Music (`music.youtube.com`)"].join("\n")
-              },
-              {
-                name: language === "en" ? "Disabled" : "Deshabilitadas",
-                value: ["Spotify", "SoundCloud"].join("\n")
-              }
-            ]
+            fields: buildSourceFields(context, language)
           })
         ]
       });
     }
   };
+}
+
+function buildSourceFields(
+  context: CommandContext,
+  language: string
+): { name: string; value: string }[] {
+  const spotifyEnabled = Boolean(
+    context.env.spotifyClientId && context.env.spotifyClientSecret
+  );
+  const enabled = ["YouTube", "YouTube Music (`music.youtube.com`)"];
+  const disabled = ["SoundCloud"];
+
+  if (spotifyEnabled) {
+    enabled.push(
+      language === "en"
+        ? "Spotify (tracks, albums and playlists — plays via YouTube)"
+        : "Spotify (tracks, albums y playlists — reproduce via YouTube)"
+    );
+  } else {
+    disabled.unshift("Spotify");
+  }
+
+  return [
+    { name: language === "en" ? "Enabled" : "Habilitadas", value: enabled.join("\n") },
+    { name: language === "en" ? "Disabled" : "Deshabilitadas", value: disabled.join("\n") }
+  ];
 }

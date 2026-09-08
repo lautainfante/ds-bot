@@ -40,8 +40,8 @@ function buildSourceFields(
   if (spotifyEnabled) {
     enabled.push(
       language === "en"
-        ? "Spotify (tracks, albums and playlists — plays via YouTube)"
-        : "Spotify (tracks, albums y playlists — reproduce via YouTube)"
+        ? "Spotify (tracks and albums — plays via YouTube; playlists blocked by Spotify)"
+        : "Spotify (tracks y albums — reproduce via YouTube; playlists bloqueadas por Spotify)"
     );
   } else {
     disabled.unshift("Spotify");

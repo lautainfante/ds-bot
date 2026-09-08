@@ -97,18 +97,19 @@ export class SpotifySourceResolver implements MusicSourceResolver {
           const summaries: SpotifyTrackSummary[] = [];
           let offset = 0;
 
+          // El objeto playlist ya no trae los tracks embebidos para apps en
+          // modo desarrollo; siempre paginamos por el endpoint de items.
           while (summaries.length < MAX_COLLECTION_TRACKS) {
-            const page = offset === 0
-              ? playlist.tracks
-              : await this.api.playlists.getPlaylistItems(
-                  entity.id,
-                  undefined,
-                  undefined,
-                  PAGE_SIZE,
-                  offset
-                );
+            const page = await this.api.playlists.getPlaylistItems(
+              entity.id,
+              undefined,
+              undefined,
+              PAGE_SIZE,
+              offset
+            );
+            const items = page?.items ?? [];
 
-            for (const item of page.items) {
+            for (const item of items) {
               // Los items pueden ser episodios de podcast o tracks locales; solo
               // los tracks reales traen artistas y un id de Spotify.
               const track = item?.track as { type?: string; is_local?: boolean } | null;
@@ -118,9 +119,9 @@ export class SpotifySourceResolver implements MusicSourceResolver {
               }
             }
 
-            offset += page.items.length;
+            offset += items.length;
 
-            if (!page.next || page.items.length === 0) {
+            if (!page?.next || items.length === 0) {
               break;
             }
           }
@@ -131,6 +132,15 @@ export class SpotifySourceResolver implements MusicSourceResolver {
     } catch (error) {
       if (error instanceof UserFacingError) {
         throw error;
+      }
+
+      // Desde 2025 Spotify bloquea el listado de playlists para apps sin
+      // "extended quota mode": 404 en playlists editoriales, 403 en las de
+      // usuarios. Los tracks y albums siguen funcionando.
+      if (entity.type === "playlist" && isAccessRestrictedError(error)) {
+        throw new UserFacingError(
+          "Spotify no permite leer playlists con el acceso actual de la app (restriccion de Spotify, no del bot). Proba con el link de un track o un album, o pasa la playlist a YouTube."
+        );
       }
 
       this.logger.error("Spotify metadata fetch failed", {
@@ -196,6 +206,11 @@ export class SpotifySourceResolver implements MusicSourceResolver {
       return undefined;
     }
   }
+}
+
+function isAccessRestrictedError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /403|404|Forbidden|Resource not found|Bad OAuth request/i.test(message);
 }
 
 function mapApiTrack(track: any): SpotifyTrackSummary {

@@ -137,13 +137,27 @@ async function resolveBgutilServerHome(): Promise<string | undefined> {
 
 async function createBaseArgs(args: string[]): Promise<string[]> {
   const cookiesPath = await resolveYtDlpCookiesPath();
-  const baseArgs = [...args];
+  const proxyArgs = resolveProxyArgs();
+  const baseArgs = [...proxyArgs, ...args];
 
   if (!cookiesPath) {
     return baseArgs;
   }
 
   return ["--cookies", cookiesPath, ...baseArgs];
+}
+
+// Ruteamos las requests de YouTube por un proxy residencial cuando esta
+// configurado. Es el fix durable al "Sign in to confirm you're not a bot":
+// las IPs de datacenter (Railway, VPS comunes) estan flageadas por YouTube y
+// ni las cookies ni el PO token alcanzan; un proxy residencial las evita.
+function resolveProxyArgs(): string[] {
+  const proxy =
+    process.env.YT_DLP_PROXY?.trim() ||
+    process.env.HTTPS_PROXY?.trim() ||
+    process.env.HTTP_PROXY?.trim();
+
+  return proxy ? ["--proxy", proxy] : [];
 }
 
 async function resolveYtDlpCookiesPath(): Promise<string | undefined> {

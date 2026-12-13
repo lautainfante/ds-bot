@@ -1,4 +1,4 @@
-FROM node:20-bookworm-slim AS build
+FROM node:22-bookworm-slim AS build
 
 WORKDIR /app
 
@@ -15,11 +15,16 @@ COPY src ./src
 RUN npm run build
 RUN npm prune --omit=dev
 
-FROM node:20-bookworm-slim AS runtime
+FROM node:22-bookworm-slim AS runtime
 
 ENV YT_DLP_PATH=/usr/local/bin/yt-dlp
 ENV YT_DLP_BGUTIL_SERVER_HOME=/opt/bgutil-ytdlp-pot-provider/server
 ENV BGUTIL_VERSION=1.3.2
+
+# La usa buildx para saber si estamos armando la imagen para amd64 o arm64
+# (la VM gratis de Oracle es ARM). Con docker build comun queda vacia y se
+# toma la arquitectura de la maquina.
+ARG TARGETARCH
 
 WORKDIR /app
 
@@ -35,7 +40,13 @@ RUN apt-get update \
   && /opt/yt-dlp-venv/bin/pip install --no-cache-dir -U pip setuptools wheel \
   && /opt/yt-dlp-venv/bin/pip install --no-cache-dir -U "yt-dlp[default]" "bgutil-ytdlp-pot-provider==${BGUTIL_VERSION}" \
   && ln -sf /opt/yt-dlp-venv/bin/yt-dlp /usr/local/bin/yt-dlp \
-  && curl -L https://github.com/denoland/deno/releases/latest/download/deno-x86_64-unknown-linux-gnu.zip -o /tmp/deno.zip \
+  && ARCH="${TARGETARCH:-$(dpkg --print-architecture)}" \
+  && case "$ARCH" in \
+       amd64) DENO_ARCH=x86_64 ;; \
+       arm64) DENO_ARCH=aarch64 ;; \
+       *) echo "Arquitectura no soportada para deno: $ARCH" && exit 1 ;; \
+     esac \
+  && curl -fL "https://github.com/denoland/deno/releases/latest/download/deno-${DENO_ARCH}-unknown-linux-gnu.zip" -o /tmp/deno.zip \
   && unzip -q /tmp/deno.zip -d /usr/local/bin \
   && rm /tmp/deno.zip \
   && chmod +x /usr/local/bin/deno \

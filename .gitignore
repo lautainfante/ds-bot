@@ -4,3 +4,7 @@ dist
 cookies.txt
 cookies.base64.txt
 secrets/
+
+# Logs pegados y binarios locales (yt-dlp.exe para desarrollo en Windows)
+attached_assets/
+tools/

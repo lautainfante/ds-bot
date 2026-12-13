@@ -14,8 +14,9 @@ Bot de musica para Discord en TypeScript con plan `free` y `premium`.
 
 1. Copia `.env.example` a `.env`.
 2. Completa las variables.
-3. Instala dependencias con `npm.cmd install`.
-4. Inicia en desarrollo con `npm.cmd run dev`.
+3. Instala dependencias con `npm.cmd install` (requiere Node 22.12 o superior).
+4. En Windows, descarga `yt-dlp.exe` en `tools/yt-dlp.exe` (la carpeta no se versiona).
+5. Inicia en desarrollo con `npm.cmd run dev`.
 
 Validaciones:
 
@@ -46,30 +47,32 @@ Opcionales:
 
 ## Pipeline de audio
 
-El flujo de produccion queda deliberadamente simple:
-
 1. `yt-dlp` abre el stream de audio por stdout
 2. `ffmpeg` lo transcodifica a PCM
 3. si `yt-dlp` falla, el bot intenta `youtubei.js`
 
-No se usa:
-
-- resolucion directa con `yt-dlp -g`
-- `PO token`
-- `bgutil`
+La imagen Docker trae `deno` y el plugin `bgutil` para que `yt-dlp` pueda firmar las URLs
+y generar el PO token que YouTube pide desde IPs de datacenter. Si aun asi aparece el
+bot-check, se puede sumar un proxy residencial con `YT_DLP_PROXY`.
 
 ## Docker
 
 El repo incluye:
 
-- [Dockerfile](/C:/Users/usuario/Desktop/Develop/ds-bot/Dockerfile)
-- [docker-compose.yml](/C:/Users/usuario/Desktop/Develop/ds-bot/docker-compose.yml)
+- [Dockerfile](Dockerfile)
+- [docker-compose.yml](docker-compose.yml)
 
 Build local:
 
 ```bash
 docker build -t ds-bot .
 ```
+
+## Produccion en Oracle Cloud (gratis)
+
+El Dockerfile soporta `amd64` y `arm64`, asi que corre en la VM Ampere A1 del plan
+Always Free de Oracle. La guia paso a paso esta en [deploy/ORACLE.md](deploy/ORACLE.md) y
+el script de instalacion en [deploy/oracle-setup.sh](deploy/oracle-setup.sh).
 
 ## Produccion en Hetzner VPS
 
